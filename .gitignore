@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+
+# secrets: never commit (only .env.example is shared)
+.env
+.env.*
+!.env.example
+
+# generated export files / test downloads
+exports/
+downloaded.file
+/*.csv
+/*.xlsx

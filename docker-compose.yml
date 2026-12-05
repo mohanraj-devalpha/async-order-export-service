@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: exports}
+    # host port 5434: 5432 and 5433 are used by locally installed Postgres servers
+    ports: ["5434:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U app -d exports"], interval: 5s, retries: 10}
+
+  redis:
+    image: redis:7
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10}
+
+  api:
+    build: .
+    entrypoint: ["./entrypoint.sh"]
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes: [exports-data:/data/exports]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  worker:
+    build: .
+    command: arq worker.settings.WorkerSettings
+    env_file: .env
+    volumes: [exports-data:/data/exports]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  mailpit:
+    image: axllent/mailpit
+    profiles: [mail]
+    ports: ["8025:8025", "1025:1025"]
+
+volumes:
+  pgdata:
+  exports-data:
