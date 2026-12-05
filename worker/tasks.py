@@ -67,6 +67,8 @@ async def _run_export(ctx: dict, job_id: str) -> None:
 
     fmt = job.format.value
     log.info("export %s: attempt %s, %s rows, %s", job_id, job.attempts, job.total_rows, fmt)
+    # await asyncio.sleep(30)   # TEST ONLY: keep the job "processing" for 30s
+    # raise RuntimeError("TEST: fake failure")   # TEST ONLY
     await asyncio.to_thread(storage.truncate, job_id, fmt)  # retry-safe: start from scratch
 
     stmt = build_orders_query(job.filters).execution_options(yield_per=BATCH)

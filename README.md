@@ -34,46 +34,16 @@ docker compose logs -f worker
 
 ### Trying it out
 
-Every export endpoint needs a login. The flow is: register once, log in to get a refresh token,
-then exchange that for an access token.
+The easiest way is through Swagger at http://localhost:8000/docs:
 
-```bash
-curl -X POST localhost:8000/auth/register -H 'Content-Type: application/json' \
-  -d '{"username":"alice","email":"alice@example.com","password":"password123"}'
-
-REFRESH=$(curl -s -X POST localhost:8000/auth/login -H 'Content-Type: application/json' \
-  -d '{"username":"alice","password":"password123"}' \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["refresh_token"])')
-
-TOKEN=$(curl -s -X POST localhost:8000/auth/refresh -H 'Content-Type: application/json' \
-  -d "{\"refresh_token\":\"$REFRESH\"}" \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
-```
-
-A small export comes straight back as a file:
-
-```bash
-curl -X POST localhost:8000/exports -o small.csv \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"date_from":"2026-06-01","date_to":"2026-06-01","status":"paid","format":"csv"}'
-```
-
-A big one returns `202` with a job id:
-
-```bash
-curl -i -X POST localhost:8000/exports \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"status":["paid","shipped"],"format":"xlsx"}'
-# {"job_id":"3f2c...","status":"pending"}
-
-curl localhost:8000/exports/<job_id> -H "Authorization: Bearer $TOKEN"
-# {"status":"processing","progress":42,"total_rows":800618,...}
-
-curl -OJ localhost:8000/exports/<job_id>/download -H "Authorization: Bearer $TOKEN"
-```
-
-In Swagger it's the same: call `/auth/login`, paste the refresh token into `/auth/refresh`, then
-click Authorize and paste the access token.
+1. `POST /auth/register` to create a user.
+2. `POST /auth/login` with the username and password. Copy the `refresh_token`.
+3. `POST /auth/refresh` with that refresh token. Copy the `access_token`.
+4. Click **Authorize** at the top and paste the access token.
+5. `POST /exports` with something like `{"status": "paid", "format": "csv"}`.
+   A small result downloads straight away; a large one returns a `job_id`.
+6. `GET /exports/{job_id}` to watch the progress, then `GET /exports/{job_id}/download`
+   once it's completed.
 
 ### Running without Docker
 
